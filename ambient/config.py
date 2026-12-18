@@ -22,8 +22,11 @@ class Config:
     # Width the main screen is shrunk to before any processing. Smaller = cheaper and blurrier.
     work_width: int = 160
 
-    # How much of the main screen's edge (0..1 of its width/height) is stretched across a side monitor.
-    strip_depth: float = 0.25
+    # "extend": side monitors continue the main screen's edge colour outward (like Ambilight).
+    # "mirror": side monitors show the edge strip flipped. More detail, but motion runs backwards.
+    sampling: str = "extend"
+    # Thickness of the main screen's edge band that is sampled (0..1 of its width/height).
+    strip_depth: float = 0.1
     # Gaussian blur sigma, in work-resolution pixels.
     blur: float = 3.0
     # Overall output brightness (0..1). Dimmer side screens usually feel more immersive.
@@ -42,6 +45,7 @@ class Config:
             (self.capture_backend in ("auto", "dxcam", "mss"), "capture_backend must be auto, dxcam or mss"),
             (self.target_fps > 0, "target_fps must be > 0"),
             (16 <= self.work_width <= 1920, "work_width must be between 16 and 1920"),
+            (self.sampling in ("extend", "mirror"), "sampling must be extend or mirror"),
             (0.0 < self.strip_depth <= 1.0, "strip_depth must be in (0, 1]"),
             (self.blur >= 0, "blur must be >= 0"),
             (0.0 <= self.brightness <= 1.0, "brightness must be in [0, 1]"),

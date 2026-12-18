@@ -93,13 +93,27 @@ class SideRenderer:
         self.weight = (cfg.brightness * np.exp(-cfg.falloff * sample_map.distance)).astype(np.float32)[..., None]
         self.blur = cfg.blur
         self.saturation = cfg.saturation
+        self.extend = sample_map.mode == "extend"
+        self.horizontal = sample_map.side in ("left", "right")
+        self.strip_depth = sample_map.strip_depth
+
+    def _band_average(self, small: np.ndarray, box: Box) -> np.ndarray:
+        """Box-blur across the edge band (horizontally for left/right monitors, vertically
+        for top/bottom), so sampling the band's centre gives the band's average colour."""
+        x0, y0, x1, y1 = box
+        if self.horizontal:
+            k = max(1, round(self.strip_depth * (x1 - x0 + 1)))
+            return cv2.blur(small, (k, 1))
+        k = max(1, round(self.strip_depth * (y1 - y0 + 1)))
+        return cv2.blur(small, (1, k))
 
     def render(self, small: np.ndarray, box: Box) -> np.ndarray:
         """Return the side monitor's image at low resolution, as float32 BGR (roughly 0..255)."""
         x0, y0, x1, y1 = box
+        source = self._band_average(small, box) if self.extend else small
         map_x = x0 + self.u * (x1 - x0)
         map_y = y0 + self.v * (y1 - y0)
-        img = cv2.remap(small, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        img = cv2.remap(source, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         img = img.astype(np.float32)
         if self.blur > 0:
             img = cv2.GaussianBlur(img, (0, 0), self.blur)

@@ -127,7 +127,7 @@ def run(cfg: Config, show_stats: bool) -> None:
             continue
         out_w = max(4, math.ceil(m.rect.w / scale))
         out_h = max(4, math.ceil(m.rect.h / scale))
-        sample_map = build_sample_map(main.rect, m.rect, side, out_w, out_h, cfg.strip_depth)
+        sample_map = build_sample_map(main.rect, m.rect, side, out_w, out_h, cfg.strip_depth, cfg.sampling)
         targets.append((m, side, SideRenderer(sample_map, cfg)))
         print(f"[layout] {m.name}: {side} of main, rendered at {out_w}x{out_h}")
     if not targets:

@@ -95,3 +95,18 @@ def test_config_validates_ranges(tmp_path):
     path.write_text('{"smoothing": 1.0}')
     with pytest.raises(ValueError, match="smoothing"):
         load_config(path)
+
+
+def test_extend_mode_has_no_horizontal_motion():
+    """An object moving right on the main screen must not appear to move left on the right monitor.
+    In extend mode each row of the side image is one colour (only dimmed by distance)."""
+    cfg = Config(brightness=1.0, falloff=1.5, blur=0, saturation=1.0)
+    right = Rect(1920, 0, 1920, 1080)
+    renderer = SideRenderer(build_sample_map(MAIN, right, "right", 16, 9, 0.1), cfg)
+    small = np.zeros((90, 160, 3), dtype=np.uint8)
+    small[30:60, 150:156] = (255, 255, 255)  # bright object near the right edge
+    out = renderer.render(small, (0, 0, 159, 89))
+    # Divide out the distance falloff: what's left should be identical across each row.
+    normalised = out / renderer.weight
+    np.testing.assert_allclose(normalised, normalised[:, :1, :].repeat(16, axis=1), atol=1e-3)
+    assert normalised[4, 0, 0] > 50  # the object's light shows up in the middle row

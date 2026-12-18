@@ -36,7 +36,7 @@ def render_preview(image: np.ndarray, sides: list[str], cfg, bezel: int = 12) ->
     placed = {"main": (main, image)}
     for side, rect in simulated_layout(main, sides).items():
         out_w, out_h = max(4, math.ceil(rect.w / scale)), max(4, math.ceil(rect.h / scale))
-        renderer = SideRenderer(build_sample_map(main, rect, side, out_w, out_h, cfg.strip_depth), cfg)
+        renderer = SideRenderer(build_sample_map(main, rect, side, out_w, out_h, cfg.strip_depth, cfg.sampling), cfg)
         placed[side] = (rect, to_display(renderer.render(small, box), rect.w, rect.h))
 
     # Canvas covering all monitors, with dark bezels between them.

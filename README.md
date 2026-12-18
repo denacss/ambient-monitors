@@ -10,7 +10,7 @@ Turns your side monitors into ambient light for whatever is playing on the main 
 
 ```
  main monitor ──► capture ──► downscale ──► crop black bars ──► per side monitor:
-   (1920x1080)     (dxcam)    (160x90)                           sample mirrored edge strip
+   (1920x1080)     (dxcam)    (160x90)                           average the edge band
                                                                  → blur → saturation
                                                                  → brightness × distance falloff
                                                                  → temporal smoothing
@@ -20,7 +20,7 @@ Turns your side monitors into ambient light for whatever is playing on the main 
 1. **Capture** the main monitor with DXGI Desktop Duplication (`dxcam`). It only delivers a frame when the screen changed, so a paused movie costs almost nothing.
 2. **Downscale** to about 160×90 straight away. Ambient light needs colour, not detail, and every later step becomes nearly free on an image this small.
 3. **Layout:** monitor positions come from the Windows display arrangement. At startup each side-monitor pixel gets a precomputed lookup (`layout.py`) saying which point of the main screen to sample, so per frame it's a single `cv2.remap`.
-4. **Mirrored edge strip:** a right-hand monitor shows the main screen's right 25%, mirrored, so the colour right next to the shared edge matches the picture's edge and it continues outward.
+4. **Edge extension:** a right-hand monitor takes the average colour of a thin band along the main screen's right edge (row by row) and carries it outward, fading with distance, like Ambilight does with LEDs. Because it shows light rather than picture content, motion can never appear to run the wrong way. A `mirror` mode that shows the edge strip flipped is also available.
 5. **Blur, colour and falloff** at low resolution, then a temporal smoothing filter so the light fades instead of flickering.
 6. **Upscale** with bilinear filtering and show it in a borderless fullscreen window.
 
@@ -58,7 +58,8 @@ python -m ambient.preview screenshot.png --layout left,right --out preview.png
 | `capture_output` | `0` | dxcam output index of the main monitor (see `--list`) |
 | `target_fps` | `30` | Update rate of the ambient light |
 | `work_width` | `160` | Processing resolution; lower is cheaper and blurrier |
-| `strip_depth` | `0.25` | How much of the main screen's edge is spread over a side monitor |
+| `sampling` | `"extend"` | `extend`: continue the edge colour outward. `mirror`: show the edge strip flipped (more detail, but motion runs backwards) |
+| `strip_depth` | `0.1` | Thickness of the main screen's edge band that is sampled, 0–1 |
 | `blur` | `3.0` | Blur strength (sigma in work pixels) |
 | `brightness` | `0.6` | Overall brightness, 0–1 |
 | `saturation` | `1.1` | Colour intensity; 1 = unchanged |

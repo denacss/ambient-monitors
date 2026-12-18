@@ -23,8 +23,12 @@ Read this alongside the code. Each section says what a file does, why it works t
 **Precomputed sampling maps (`layout.py`).** Monitor geometry doesn't change while running, so each side-monitor pixel's source coordinate is computed once. Each frame is then a single `cv2.remap`. The maps are stored *normalised* (0–1 across the picture area), so cropping black bars only needs a multiply-add per frame instead of rebuilding the maps.
 *Rejected:* slicing the edge strip and resizing it per frame. Simple for left/right, but it can't handle monitors offset vertically, portrait monitors or diagonal placement.
 
-**Mirrored strip.** Next to the shared edge, the side monitor shows the main screen's edge colour; further out, it samples further *inwards*. This keeps the colour continuous across the bezel.
-*Rejected:* stretching the strip un-mirrored, which puts the screen's inner colours next to the edge and creates a visible seam.
+**Edge extension (default `sampling: "extend"`).** Each row of a side monitor takes the average colour of a thin band (`strip_depth`, 10%) along the main screen's edge and carries it outward, dimmed by the distance falloff. It shows *light*, not picture content.
+
+This replaced the first design after testing on real hardware. The first version used a **mirrored strip**: the side monitor showed the outer 25% of the main screen flipped, so colours were seamless at the bezel. But flipping the picture also flips motion: something moving right on the main screen moved *left* on the right monitor, which broke immersion. Mirroring is kept as `sampling: "mirror"` for comparison.
+*Also rejected:* showing the strip un-flipped. Motion goes the right way, but the screen's inner content sits right against the bezel, creating a visible jump in colour between the screens.
+
+How the averaging works: before sampling, the work image is box-blurred along the axis away from the main monitor (`cv2.blur` with a kernel as wide as the band), so sampling the band's centre gives the band's average.
 
 **Black bars by row median.** A row counts as a bar when its median brightness is low. The median ignores subtitles (text covers far less than half a row). Bars are only cropped when they're symmetric and big enough, so a dark scene with one bright object isn't mistaken for letterboxing.
 
@@ -64,7 +68,7 @@ All five tests should pass. Then try `smoothing` values of 0, 0.6 and 0.85 in `c
 ## Questions you should be able to answer (interview prep)
 
 - Why downscale before doing anything else?
-- Why is the sampling mirrored, and what goes wrong without it?
+- Why does the default mode extend the edge colour instead of mirroring the edge strip? (Hint: motion direction.)
 - Why does the bar detection use the median instead of the mean or max?
 - What does `smoothing = 0.6` mean in terms of how fast the light reacts to a cut?
 - Where does the remaining CPU time go, and how would a GPU version remove it?
