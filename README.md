@@ -69,12 +69,29 @@ python -m ambient.preview screenshot.png --layout left,right --out preview.png
 
 ## Performance
 
-Measured with `python -m ambient --stats` while playing a 1080p movie.
+Measured with `python -m ambient --stats` (averages over 30+ seconds per run).
 
-| Version | Setup | fps | CPU | Process time |
-|---|---|---|---|---|
-| Phase 1 (Python, dxcam) | *your machine* | | | |
-| Phase 3 (GPU) | | | | |
+**Test setup:** AMD Ryzen 7 9800X3D (8 cores / 16 threads), AMD RX 7900 XT, Windows. Main monitor 2560×1440, side monitors 1080×1920 (portrait, left) and 1920×1080 (right). Default settings, `target_fps` 30.
+
+| Scenario | fps | New frames/s | Capture | Process | Display | Total / frame | CPU |
+|---|---|---|---|---|---|---|---|
+| Movie (dxcam) | 30.0 | 27.6 | 3.2 ms | 4.9 ms | 8.8 ms | 16.9 ms | 9.2% |
+| Game (dxcam) | 30.0 | 29.9 | 3.3 ms | 5.0 ms | 8.5 ms | 16.8 ms | 9.5% |
+| Movie paused (dxcam) | 30.0 | 0 | 0.3 ms | 1.7 ms | 7.7 ms | 9.6 ms | 6.7% |
+| Movie (mss) | 26.6 | 26.6 | 23.8 ms | 5.8 ms | 8.1 ms | 37.7 ms | 7.9% |
+
+CPU is the share of the whole CPU, as in Task Manager. On 16 threads, about 9% is roughly 1.5 threads' worth of work.
+
+**What the numbers show:**
+
+- **Display is the largest cost** (about half of each frame): upscaling the tiny ambient images to full resolution and drawing ~4 million pixels per frame through OpenCV.
+- **Process is mostly the downscale** of the full 2560×1440 frame. Everything after it works on ~160×90 images and is cheap.
+- **When paused, capture and downscale nearly vanish** thanks to dxcam's change detection, but display still redraws the same image 30 times a second, so CPU only drops to ~7%.
+- **mss capture is ~7× slower** than dxcam (23.8 vs 3.2 ms), so frames no longer fit the 33 ms budget and the app drops below 30 fps. Its CPU use is *lower*, because most of its capture time is spent waiting for Windows rather than computing. mss also has no change detection, so a paused screen still costs a full capture every frame.
+
+**Next steps:**
+- Skip rendering and display once the screen is still and smoothing has settled (target: near 0% CPU when paused).
+- Move capture, scaling and display to the GPU (phase 3), aiming for well under 1% CPU.
 
 Processing alone (downscale, crop detection and two side monitors, excluding capture and display) takes about 6.5 ms per frame on a single CPU core in a test environment.
 
