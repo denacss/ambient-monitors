@@ -25,21 +25,21 @@ class Config:
 
     # "extend": side monitors continue the main screen's edge colour outward (like Ambilight).
     # "mirror": side monitors show the edge strip flipped. More detail, but motion runs backwards.
-    sampling: str = "extend"
+    sampling: str = "stretch"
     # Thickness of the main screen's edge band that is sampled (0..1 of its width/height).
-    strip_depth: float = 0.1
+    strip_depth: float = 0.2
     # Gaussian blur sigma, in work-resolution pixels.
-    blur: float = 3.0
+    blur: float = 5.0
     # Overall output brightness (0..1). Dimmer side screens usually feel more immersive.
-    brightness: float = 0.6
+    brightness: float = 0.8
     # 1.0 = unchanged, 0 = grey, >1 = more vivid.
-    saturation: float = 1.1
+    saturation: float = 1.4
     # How quickly light fades with distance from the main monitor. 0 = no fade.
     falloff: float = 1.5
     # Crop letterbox / pillarbox bars so top/bottom monitors don't just show black.
     remove_black_bars: bool = True
     # Temporal smoothing, 0..1: share of the previous frame kept each update (see smoothing.py).
-    smoothing: float = 0.6
+    smoothing: float = 0.9
 
     def validate(self) -> None:
         checks = [
