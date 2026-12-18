@@ -1,0 +1,15 @@
+{
+  "main_monitor": null,
+  "disabled_monitors": [],
+  "capture_backend": "auto",
+  "capture_output": 0,
+  "target_fps": 30.0,
+  "work_width": 160,
+  "strip_depth": 0.25,
+  "blur": 3.0,
+  "brightness": 0.6,
+  "saturation": 1.1,
+  "falloff": 1.5,
+  "remove_black_bars": true,
+  "smoothing": 0.6
+}

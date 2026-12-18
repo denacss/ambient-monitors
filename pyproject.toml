@@ -1,0 +1,22 @@
+[project]
+name = "ambient-monitors"
+version = "0.1.0"
+description = "Turns your side monitors into ambient light for whatever plays on the main one."
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python>=4.8",
+    "screeninfo>=0.8",
+    "mss>=9.0",
+    "dxcam>=0.0.5; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+ambient = "ambient.app:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
