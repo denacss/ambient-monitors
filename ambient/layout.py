@@ -55,8 +55,7 @@ def gap_between(main: Rect, other: Rect, side: str) -> int:
     return max(0, _gaps(main, other)[side])
 
 
-SAMPLING_MODES = ("extend", "mirror")
-
+SAMPLING_MODES = ("extend", "mirror", "stretch")  
 
 @dataclass
 class SampleMap:
@@ -107,7 +106,13 @@ def build_sample_map(
     gap = gap_between(main, other, side)
     # How far into the main screen to sample, per step t (0 = shared edge, 1 = far edge).
     # extend: always the middle of the edge band. mirror: further inwards as t grows.
-    depth = (lambda t: np.full_like(t, strip_depth / 2)) if mode == "extend" else (lambda t: strip_depth * t)
+    if mode == "extend":
+        depth = lambda t: np.full_like(t, strip_depth / 2)
+    elif mode == "mirror":
+        depth = lambda t: strip_depth * t
+    elif mode == "stretch":
+        depth = lambda t: strip_depth * (1 - t) 
+
 
     if side in ("left", "right"):
         t = cols if side == "right" else 1.0 - cols  # 0 at the shared edge, 1 at the far edge

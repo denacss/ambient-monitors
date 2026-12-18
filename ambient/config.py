@@ -18,7 +18,8 @@ class Config:
     # dxcam output index of the main monitor. `--list` prints dxcam's outputs.
     capture_output: int = 0
 
-    target_fps: float = 30.0
+    target_fps: float = 30.0 # how many frames per second to capture from the main monitor. Lower = cheaper, but choppier.
+    #capture_fps: float = 60.0 (not implemented yet) # how many frames are displayed, if capture > target, then a single frame can be used multiple times at lower cost.
     # Width the main screen is shrunk to before any processing. Smaller = cheaper and blurrier.
     work_width: int = 160
 
@@ -45,7 +46,7 @@ class Config:
             (self.capture_backend in ("auto", "dxcam", "mss"), "capture_backend must be auto, dxcam or mss"),
             (self.target_fps > 0, "target_fps must be > 0"),
             (16 <= self.work_width <= 1920, "work_width must be between 16 and 1920"),
-            (self.sampling in ("extend", "mirror"), "sampling must be extend or mirror"),
+            (self.sampling in ("extend", "mirror", "stretch"), "sampling must be extend, mirror or stretch"),
             (0.0 < self.strip_depth <= 1.0, "strip_depth must be in (0, 1]"),
             (self.blur >= 0, "blur must be >= 0"),
             (0.0 <= self.brightness <= 1.0, "brightness must be in [0, 1]"),
