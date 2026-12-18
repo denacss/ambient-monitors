@@ -21,9 +21,13 @@ def test_amount_zero_means_no_smoothing():
 
 
 def test_blends_by_amount():
-    # Keep 60% of the old frame (0) and take 40% of the new one (200).
-    np.testing.assert_allclose(smooth(frame(0), frame(200), 0.6), frame(80), atol=1e-4)
+    # Keep 60% of the old frame (100) and take 40% of the new one (104).
+    np.testing.assert_allclose(smooth(frame(100), frame(104), 0.6), frame(101.6), atol=0.05)
 
+def test_big_change_reacts_faster():
+    # Keep 60% of the old frame (0) and take 40% of the new one (255).
+    # But the frames differ a lot, so we should react faster than that.
+    np.testing.assert_allclose(smooth(frame(0), frame(255), 0.6), frame(255), atol=1e-4)
 
 def test_converges_to_a_still_image():
     out = frame(0)
