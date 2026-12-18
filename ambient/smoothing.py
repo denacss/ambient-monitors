@@ -36,4 +36,15 @@ def smooth(previous: np.ndarray | None, current: np.ndarray, amount: float) -> n
     when they differ a lot. Add your own test for it.
     """
     # TODO(Denacs): implement the exponential moving average described above.
-    return current
+    if previous is None:
+        return current
+
+    else:
+        difference = np.mean(np.abs(current - previous)) if previous is not None else 0
+        effective_amount = amount - ((difference / 255) * amount)
+
+        smoothed_frame = (effective_amount * previous) + ((1 - effective_amount) * current)
+        return smoothed_frame
+    
+    
+      
