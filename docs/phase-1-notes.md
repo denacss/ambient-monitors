@@ -23,12 +23,15 @@ Read this alongside the code. Each section says what a file does, why it works t
 **Precomputed sampling maps (`layout.py`).** Monitor geometry doesn't change while running, so each side-monitor pixel's source coordinate is computed once. Each frame is then a single `cv2.remap`. The maps are stored *normalised* (0–1 across the picture area), so cropping black bars only needs a multiply-add per frame instead of rebuilding the maps.
 *Rejected:* slicing the edge strip and resizing it per frame. Simple for left/right, but it can't handle monitors offset vertically, portrait monitors or diagonal placement.
 
-**Edge extension (default `sampling: "extend"`).** Each row of a side monitor takes the average colour of a thin band (`strip_depth`, 10%) along the main screen's edge and carries it outward, dimmed by the distance falloff. It shows *light*, not picture content.
+**Sampling: stretch (default `sampling: "stretch"`).** Each side monitor shows the outer `strip_depth` (20%) of the main screen, un-flipped and stretched across the whole monitor. The far edge of the side monitor shows the very edge of the main screen, so motion goes the same direction on both screens. A strong blur (`blur: 5`) turns the stretched strip into soft light rather than a visible picture.
 
-This replaced the first design after testing on real hardware. The first version used a **mirrored strip**: the side monitor showed the outer 25% of the main screen flipped, so colours were seamless at the bezel. But flipping the picture also flips motion: something moving right on the main screen moved *left* on the right monitor, which broke immersion. Mirroring is kept as `sampling: "mirror"` for comparison.
-*Also rejected:* showing the strip un-flipped. Motion goes the right way, but the screen's inner content sits right against the bezel, creating a visible jump in colour between the screens.
+I tried three approaches on my own setup before settling on this:
 
-How the averaging works: before sampling, the work image is box-blurred along the axis away from the main monitor (`cv2.blur` with a kernel as wide as the band), so sampling the band's centre gives the band's average.
+1. **Mirror** (first version): the edge strip shown *flipped*, so colours were seamless at the bezel. But flipping the picture also flips motion: something moving right on the main screen moved *left* on the right monitor. In games, where the camera turns the whole picture, this was nauseating, since your peripheral vision says you're turning the other way. Kept as `sampling: "mirror"` for comparison.
+2. **Extend**: each row takes the *average* colour of a thin band along the edge and carries it outward, like Ambilight. No motion problems at all, but no detail either; it felt flat. Kept as `sampling: "extend"`.
+3. **Stretch**: motion goes the right way and there's more detail than extend. The downsides are a colour jump at the bezel (the side monitor starts with content from 20% inside the main screen) and exaggerated speed, since 20% of the screen is spread over a whole monitor. With enough blur neither bothered me, in movies or games.
+
+How extend's averaging works: before sampling, the work image is box-blurred across the edge band (`cv2.blur` with a kernel as wide as the band), so sampling the band's centre gives its average colour.
 
 **Black bars by row median.** A row counts as a bar when its median brightness is low. The median ignores subtitles (text covers far less than half a row). Bars are only cropped when they're symmetric and big enough, so a dark scene with one bright object isn't mistaken for letterboxing.
 
@@ -47,15 +50,33 @@ Measured in a Linux test environment with random 1080p frames (no real capture o
 
 On your machine, run `python -m ambient --stats` and expect capture and display to dominate. The capture step copies each frame from the GPU to the CPU, and OpenCV's `imshow` copies a full image to each window. Both disappear in the GPU version (phase 3). Write your numbers in the README's performance table.
 
-## Your task: `smoothing.py`
+## Temporal smoothing (`smoothing.py`)
 
-Implement the exponential moving average described in the docstring, then run:
+**Problem:** without smoothing, every flash and flicker on the main screen hits the side monitors instantly, which is distracting in peripheral vision.
 
-```bash
-python -m pytest tests/test_smoothing.py
-```
+**Basic solution:** an exponential moving average. Each update keeps a share $a$ of the previous output and takes the rest from the new frame:
 
-All five tests should pass. Then try `smoothing` values of 0, 0.6 and 0.85 in `config.json` while a movie plays and see how it feels. Optional extra: faster response on scene cuts (described in the docstring). If you do it, add a test for it.
+$$\text{out} = a \cdot \text{previous} + (1 - a) \cdot \text{current}$$
+
+With `smoothing = 0.9` the light is very calm, but it reacts slowly: a scene cut took a long time to fully change colour.
+
+**Adaptive smoothing:** I wanted the calm look for small changes but fast reactions to cuts. Each update, I measure how different the new frame is from the previous output (mean absolute difference $d$, in pixel values), and lower the smoothing for big changes:
+
+$$s = \min\left(\frac{d}{200},\ 1\right), \qquad a_{\text{eff}} = a \cdot (1 - s)$$
+
+Small changes keep almost the full $a$; a change of 200 or more is applied instantly. The `min` caps $s$ at 1 so $a_{\text{eff}}$ never goes negative, which would make the light overshoot past the new colour.
+
+**Choosing the cut threshold (200):** I started by dividing by 255 (the largest possible difference), then tried lower values, and settled on 200 by testing in movies and games. Note that the frames reaching `smooth` are already dimmed by `brightness` and the distance falloff, so real cuts give much smaller differences than 255.
+
+**Finding:** a menu I tested still changed slowly. It turned out to have a fade animation, which spreads the change over many frames, so each frame-to-frame difference is small. That's correct behaviour: fades should be followed smoothly, not treated as cuts.
+
+**Tests:** small changes should behave almost like plain blending (`test_blends_by_amount`, tolerance 0.05), and a complete change should be applied instantly (`test_big_change_reacts_faster`).
+
+**Known limitations / future work:**
+- Smoothing is per update, not per second, so changing `target_fps` changes how it feels. A time-based version ("settle in 150 ms") would fix that.
+- Steady movement like the mouse or a camera pan is a series of small changes, so it gets full smoothing and visible lag. Adapting to the *speed* of change, like the 1€ filter, could help.
+
+
 
 ## Testing checklist on your PC
 
