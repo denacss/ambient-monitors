@@ -41,7 +41,10 @@ def smooth(previous: np.ndarray | None, current: np.ndarray, amount: float) -> n
 
     else:
         difference = np.mean(np.abs(current - previous)) if previous is not None else 0
-        effective_amount = amount - ((difference / 255) * amount)
+        cut = 200   # threshold for scene cut
+
+        effective_difference = min(difference / cut, 1.0)  # difference is normalized to [0, 1] range, with cut as the maximum difference
+        effective_amount = amount - (effective_difference * amount)
 
         smoothed_frame = (effective_amount * previous) + ((1 - effective_amount) * current)
         return smoothed_frame
