@@ -109,7 +109,7 @@ class Stats:
         self._reset(now, cpu_now)
 
 
-def run(cfg: Config, show_stats: bool) -> None:
+def run(config_path: Path | None, cfg: Config, show_stats: bool) -> None:
     from .capture import create_capture
     from .display import AmbientWindow, close_all, pump_events
 
@@ -139,6 +139,9 @@ def run(cfg: Config, show_stats: bool) -> None:
 
     frame_time = 1.0 / cfg.target_fps
     previous: list[np.ndarray | None] = [None] * len(targets)
+    last_cfg_change = config_path.stat().st_mtime if config_path is not None else None
+    last_cfg_check = time.perf_counter()  # seconds since last config check
+    check_cfg_time = 1.0  # seconds between checking if the config file changed
     small = None
     checked_size = False
     stats = Stats() if show_stats else None
@@ -147,6 +150,16 @@ def run(cfg: Config, show_stats: bool) -> None:
     try:
         while True:
             t0 = time.perf_counter()
+            try:
+                if config_path is not None and t0 - last_cfg_check > check_cfg_time:
+                    last_cfg_check = t0
+                    new_mtime = config_path.stat().st_mtime
+                    if new_mtime != last_cfg_change:
+                        last_cfg_change = new_mtime
+                        print(f"[config] reloading {config_path}")
+                        cfg = load_config(config_path)
+            except Exception as e:
+                print(f"[config] error checking config file: {e}")
             frame = capture.grab()
             t1 = time.perf_counter()
 
@@ -216,4 +229,4 @@ def main(argv: list[str] | None = None) -> None:
         monitors = discover_monitors()
         print_monitor_list(monitors, pick_main(monitors, cfg))
         return
-    run(cfg, show_stats=args.stats)
+    run(config_path, cfg, show_stats=args.stats)
