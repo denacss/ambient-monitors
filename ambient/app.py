@@ -108,16 +108,9 @@ class Stats:
               + f" | CPU {cpu_pct:4.1f}%", flush=True)
         self._reset(now, cpu_now)
 
-
-def run(config_path: Path | None, cfg: Config, show_stats: bool) -> None:
-    from .capture import create_capture
-    from .display import AmbientWindow, close_all, pump_events
-
-    monitors = discover_monitors()
-    main = pick_main(monitors, cfg)
-    scale = main.rect.w / cfg.work_width  # desktop pixels per work pixel
-
+def build_targets(monitors: list[Monitor], main: Monitor, cfg: Config):
     targets = []
+    scale = main.rect.w / cfg.work_width  # desktop pixels per work pixel
     for m in monitors:
         if m is main or m.index in cfg.disabled_monitors:
             continue
@@ -130,6 +123,19 @@ def run(config_path: Path | None, cfg: Config, show_stats: bool) -> None:
         sample_map = build_sample_map(main.rect, m.rect, side, out_w, out_h, cfg.strip_depth, cfg.sampling)
         targets.append((m, side, SideRenderer(sample_map, cfg)))
         print(f"[layout] {m.name}: {side} of main, rendered at {out_w}x{out_h}")
+
+    return targets
+
+
+def run(config_path: Path | None, cfg: Config, show_stats: bool) -> None:
+    from .capture import create_capture
+    from .display import AmbientWindow, close_all, pump_events
+
+    monitors = discover_monitors()
+    main = pick_main(monitors, cfg)
+
+    targets = build_targets(monitors, main, cfg)
+
     if not targets:
         raise SystemExit("No side monitors to light up. Run with --list to see the detected layout.")
 
