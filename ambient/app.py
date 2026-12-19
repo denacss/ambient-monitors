@@ -164,6 +164,11 @@ def run(config_path: Path | None, cfg: Config, show_stats: bool) -> None:
                         last_cfg_change = new_mtime
                         print(f"[config] reloading {config_path}")
                         cfg = load_config(config_path)
+
+                        targets = build_targets(monitors, main, cfg)
+                        previous = [None] * len(targets)
+                        frame_time = 1.0 / cfg.target_fps
+                        
             except Exception as e:
                 print(f"[config] error checking config file: {e}")
             frame = capture.grab()
