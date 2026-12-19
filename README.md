@@ -44,7 +44,9 @@ python -m ambient            # run quietly
 
 Press **Esc** or **q** with an ambient window focused, or **Ctrl+C** in the terminal, to stop.
 
-To change settings, copy `config.example.json` to `config.json` and edit it (it's picked up automatically). Try settings on a still frame first:
+To change settings, copy `config.example.json` to `config.json` and edit it (it's picked up automatically). 
+Changes to `config.json` are applied within a second while the app runs. `main_monitor`, `disabled_monitors`, `capture_backend` and `capture_output` need a restart.
+Try settings on a still frame first:
 
 ```bash
 python -m ambient.preview screenshot.png --layout left,right --out preview.png
@@ -66,6 +68,7 @@ python -m ambient.preview screenshot.png --layout left,right --out preview.png
 | `falloff` | `1.5` | How fast the light fades away from the main monitor; 0 = no fade |
 | `remove_black_bars` | `true` | Ignore letterbox/pillarbox bars |
 | `smoothing` | `0.9` | Share of the previous frame kept each update, 0–1. Lowered automatically for big changes like scene cuts |
+| `cut_threshold` | `150` | Mean pixel difference that counts as a full scene cut. Lower = reacts faster to cuts, but smooths small changes less |
 
 ## Performance
 

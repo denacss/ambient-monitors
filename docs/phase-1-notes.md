@@ -62,11 +62,13 @@ With `smoothing = 0.9` the light is very calm, but it reacts slowly: a scene cut
 
 **Adaptive smoothing:** I wanted the calm look for small changes but fast reactions to cuts. Each update, I measure how different the new frame is from the previous output (mean absolute difference $d$, in pixel values), and lower the smoothing for big changes:
 
-$$s = \min\left(\frac{d}{200},\ 1\right), \qquad a_{\text{eff}} = a \cdot (1 - s)$$
+$$s = \min\left(\frac{d}{c},\ 1\right), \qquad a_{\text{eff}} = a \cdot (1 - s)$$
 
-Small changes keep almost the full $a$; a change of 200 or more is applied instantly. The `min` caps $s$ at 1 so $a_{\text{eff}}$ never goes negative, which would make the light overshoot past the new colour.
+where $c$ is `cut_threshold`.
 
-**Choosing the cut threshold (200):** I started by dividing by 255 (the largest possible difference), then tried lower values, and settled on 200 by testing in movies and games. Note that the frames reaching `smooth` are already dimmed by `brightness` and the distance falloff, so real cuts give much smaller differences than 255.
+Small changes keep almost the full $a$; a change of cut_threshold or more is applied instantly. The `min` caps $s$ at 1 so $a_{\text{eff}}$ never goes negative, which would make the light overshoot past the new colour.
+
+**Choosing the cut threshold (`cut_threshold`, default 150):** I started by dividing by 255 (the largest possible difference), then tried lower values by testing in movies and games. It's now a setting in `config.json`, so it can be tuned while the app runs thanks to live reloading; 150 is the default I settled on. Note that the frames reaching `smooth` are already dimmed by `brightness` and the distance falloff, so real cuts give much smaller differences than 255. Lower values react faster to cuts but also smooth small changes slightly less.
 
 **Finding:** a menu I tested still changed slowly. It turned out to have a fade animation, which spreads the change over many frames, so each frame-to-frame difference is small. That's correct behaviour: fades should be followed smoothly, not treated as cuts.
 

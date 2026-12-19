@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 
 
-def smooth(previous: np.ndarray | None, current: np.ndarray, amount: float) -> np.ndarray:
+def smooth(previous: np.ndarray | None, current: np.ndarray, amount: float, cut_threshold: float = 150.0) -> np.ndarray:
     """Blend the current frame with the previous one, keeping `amount` of the previous frame.
 
     The smoothing adapts: the bigger the change between frames, the less of the
@@ -19,8 +19,9 @@ def smooth(previous: np.ndarray | None, current: np.ndarray, amount: float) -> n
       return current
 
     else:
+      
       difference = np.mean(np.abs(current - previous))
-      cut = 230   # threshold for scene cut
+      cut = cut_threshold   # threshold for scene cut
 
       effective_difference = min(difference / cut, 1.0)  # difference is normalized to [0, 1] range, with cut as the maximum difference
       effective_amount = amount - (effective_difference * amount)

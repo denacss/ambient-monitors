@@ -40,6 +40,8 @@ class Config:
     remove_black_bars: bool = True
     # Temporal smoothing, 0..1: share of the previous frame kept each update (see smoothing.py).
     smoothing: float = 0.9
+    # Threshold for for how fast the smoothing adapts to scene cuts. Higher = more smoothing, but slower to adapt.
+    cut_threshold: float = 150.0 
 
     def validate(self) -> None:
         checks = [
@@ -53,6 +55,7 @@ class Config:
             (self.saturation >= 0, "saturation must be >= 0"),
             (self.falloff >= 0, "falloff must be >= 0"),
             (0.0 <= self.smoothing < 1.0, "smoothing must be in [0, 1)"),
+            (0.0 < self.cut_threshold <= 255.0, "cut_threshold must be in (0, 255)"),
         ]
         problems = [msg for ok, msg in checks if not ok]
         if problems:
