@@ -126,98 +126,114 @@ def build_targets(monitors: list[Monitor], main: Monitor, cfg: Config):
 
     return targets
 
+class Engine:
+    def __init__(self, config_path: Path | None, cfg: Config, show_stats: bool) -> None:
+        self.config_path = config_path
+        self.cfg = cfg
+        self.show_stats = show_stats
+        self.running = False
+
+    def run(self) -> None:
+        from .capture import create_capture
+        from .display import AmbientWindow, close_all, pump_events
+
+        monitors = discover_monitors()
+        main = pick_main(monitors, self.cfg)
+
+        targets = build_targets(monitors, main, self.cfg)
+
+        if not targets:
+            raise SystemExit("No side monitors to light up. Run with --list to see the detected layout.")
+
+        capture = create_capture(self.cfg.capture_backend, self.cfg.capture_output, main.rect)
+        print(f"[capture] using {capture.name} on {main.name}. Press Esc or q in an ambient window, or Ctrl+C, to quit.")
+        windows = [AmbientWindow(f"ambient-{m.index}", m.rect) for m, _, _ in targets]
+
+        frame_time = 1.0 / self.cfg.target_fps
+        previous: list[np.ndarray | None] = [None] * len(targets)
+        last_cfg_change = self.config_path.stat().st_mtime if self.config_path is not None else None
+        last_cfg_check = time.perf_counter()  # seconds since last config check
+        check_cfg_time = 1.0  # seconds between checking if the config file changed
+        small = None
+        checked_size = False
+        stats = Stats() if self.show_stats else None
+        next_deadline = time.perf_counter()
+        self.running = True
+
+        try:
+            while self.running:
+                t0 = time.perf_counter()
+                try:
+                    if self.config_path is not None and t0 - last_cfg_check > check_cfg_time:
+                        last_cfg_check = t0
+                        new_mtime = self.config_path.stat().st_mtime
+                        if new_mtime != last_cfg_change:
+                            last_cfg_change = new_mtime
+                            print(f"[config] reloading {self.config_path}")
+                            self.cfg = load_config(self.config_path)
+
+                            targets = build_targets(monitors, main, self.cfg)
+                            previous = [None] * len(targets)
+                            frame_time = 1.0 / self.cfg.target_fps
+                            
+                except Exception as e:
+                    print(f"[config] error checking config file: {e}")
+
+                frame = capture.grab()
+                t1 = time.perf_counter()
+
+                if frame is not None:
+                    if not checked_size:
+                        checked_size = True
+                        if frame.shape[:2] != (main.rect.h, main.rect.w):
+                            print(f"[capture] warning: captured {frame.shape[1]}x{frame.shape[0]} but the main "
+                                    f"monitor is {main.rect.w}x{main.rect.h}. capture_output may point at the "
+                                    "wrong monitor (see --list).")
+                    small = downscale(frame, self.cfg.work_width)
+                if small is not None:
+                    h, w = small.shape[:2]
+                    box = content_box(small) if self.cfg.remove_black_bars else (0, 0, w - 1, h - 1)
+                    rendered = []
+                    for i, (_, _, renderer) in enumerate(targets):
+                        img = smooth(previous[i], renderer.render(small, box), self.cfg.smoothing, self.cfg.cut_threshold)
+                        previous[i] = img
+                        rendered.append(img)
+                t2 = time.perf_counter()
+
+                if small is not None:
+                    for win, img in zip(windows, rendered):
+                        win.show(to_display(img, win.rect.w, win.rect.h))
+                key = pump_events()
+                t3 = time.perf_counter()
+
+                if stats:
+                    stats.add("capture", t1 - t0)
+                    stats.add("process", t2 - t1)
+                    stats.add("display", t3 - t2)
+                    stats.frame_done(frame is not None)
+                if key in (27, ord("q")):
+                    break
+
+                # Frame pacing: sleep until the next deadline; if we fell behind, don't try to catch up.
+                next_deadline += frame_time
+                sleep_for = next_deadline - time.perf_counter()
+                if sleep_for > 0:
+                    time.sleep(sleep_for)
+                else:
+                    next_deadline = time.perf_counter()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            capture.close()
+            close_all()
+
+                
+    def stop(self) -> None:
+        self.running = False
 
 def run(config_path: Path | None, cfg: Config, show_stats: bool) -> None:
-    from .capture import create_capture
-    from .display import AmbientWindow, close_all, pump_events
-
-    monitors = discover_monitors()
-    main = pick_main(monitors, cfg)
-
-    targets = build_targets(monitors, main, cfg)
-
-    if not targets:
-        raise SystemExit("No side monitors to light up. Run with --list to see the detected layout.")
-
-    capture = create_capture(cfg.capture_backend, cfg.capture_output, main.rect)
-    print(f"[capture] using {capture.name} on {main.name}. Press Esc or q in an ambient window, or Ctrl+C, to quit.")
-    windows = [AmbientWindow(f"ambient-{m.index}", m.rect) for m, _, _ in targets]
-
-    frame_time = 1.0 / cfg.target_fps
-    previous: list[np.ndarray | None] = [None] * len(targets)
-    last_cfg_change = config_path.stat().st_mtime if config_path is not None else None
-    last_cfg_check = time.perf_counter()  # seconds since last config check
-    check_cfg_time = 1.0  # seconds between checking if the config file changed
-    small = None
-    checked_size = False
-    stats = Stats() if show_stats else None
-    next_deadline = time.perf_counter()
-
-    try:
-        while True:
-            t0 = time.perf_counter()
-            try:
-                if config_path is not None and t0 - last_cfg_check > check_cfg_time:
-                    last_cfg_check = t0
-                    new_mtime = config_path.stat().st_mtime
-                    if new_mtime != last_cfg_change:
-                        last_cfg_change = new_mtime
-                        print(f"[config] reloading {config_path}")
-                        cfg = load_config(config_path)
-
-                        targets = build_targets(monitors, main, cfg)
-                        previous = [None] * len(targets)
-                        frame_time = 1.0 / cfg.target_fps
-                        
-            except Exception as e:
-                print(f"[config] error checking config file: {e}")
-            frame = capture.grab()
-            t1 = time.perf_counter()
-
-            if frame is not None:
-                if not checked_size:
-                    checked_size = True
-                    if frame.shape[:2] != (main.rect.h, main.rect.w):
-                        print(f"[capture] warning: captured {frame.shape[1]}x{frame.shape[0]} but the main "
-                              f"monitor is {main.rect.w}x{main.rect.h}. capture_output may point at the "
-                              "wrong monitor (see --list).")
-                small = downscale(frame, cfg.work_width)
-            if small is not None:
-                h, w = small.shape[:2]
-                box = content_box(small) if cfg.remove_black_bars else (0, 0, w - 1, h - 1)
-                rendered = []
-                for i, (_, _, renderer) in enumerate(targets):
-                    img = smooth(previous[i], renderer.render(small, box), cfg.smoothing, cfg.cut_threshold)
-                    previous[i] = img
-                    rendered.append(img)
-            t2 = time.perf_counter()
-
-            if small is not None:
-                for win, img in zip(windows, rendered):
-                    win.show(to_display(img, win.rect.w, win.rect.h))
-            key = pump_events()
-            t3 = time.perf_counter()
-
-            if stats:
-                stats.add("capture", t1 - t0)
-                stats.add("process", t2 - t1)
-                stats.add("display", t3 - t2)
-                stats.frame_done(frame is not None)
-            if key in (27, ord("q")):
-                break
-
-            # Frame pacing: sleep until the next deadline; if we fell behind, don't try to catch up.
-            next_deadline += frame_time
-            sleep_for = next_deadline - time.perf_counter()
-            if sleep_for > 0:
-                time.sleep(sleep_for)
-            else:
-                next_deadline = time.perf_counter()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        capture.close()
-        close_all()
+    engine = Engine(config_path, cfg, show_stats)
+    engine.run()
 
 
 def main(argv: list[str] | None = None) -> None:
