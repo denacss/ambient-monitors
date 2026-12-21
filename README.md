@@ -1,4 +1,5 @@
 # ambient-monitors
+![tests](https://github.com/denacss/ambient-monitors/actions/workflows/tests.yml/badge.svg)
 
 Turns your side monitors into ambient light for whatever is playing on the main one, like Philips Ambilight, but using the screens you already have instead of LED strips.
 
