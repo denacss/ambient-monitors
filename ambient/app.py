@@ -187,7 +187,7 @@ def run(config_path: Path | None, cfg: Config, show_stats: bool) -> None:
                 box = content_box(small) if cfg.remove_black_bars else (0, 0, w - 1, h - 1)
                 rendered = []
                 for i, (_, _, renderer) in enumerate(targets):
-                    img = smooth(previous[i], renderer.render(small, box), cfg.smoothing)
+                    img = smooth(previous[i], renderer.render(small, box), cfg.smoothing, cfg.cut_threshold)
                     previous[i] = img
                     rendered.append(img)
             t2 = time.perf_counter()
