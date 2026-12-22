@@ -152,6 +152,7 @@ class Engine:
 
         frame_time = 1.0 / self.cfg.target_fps
         previous: list[np.ndarray | None] = [None] * len(targets)
+        shown: list[np.ndarray | None] = [None] * len(targets)   # last image actually drawn, per monitor
         last_cfg_change = self.config_path.stat().st_mtime if self.config_path is not None else None
         last_cfg_check = time.perf_counter()  # seconds since last config check
         check_cfg_time = 1.0  # seconds between checking if the config file changed
@@ -175,6 +176,7 @@ class Engine:
 
                             targets = build_targets(monitors, main, self.cfg)
                             previous = [None] * len(targets)
+                            shown = [None] * len(targets)
                             frame_time = 1.0 / self.cfg.target_fps
                             
                 except Exception as e:
@@ -191,6 +193,8 @@ class Engine:
                                     f"monitor is {main.rect.w}x{main.rect.h}. capture_output may point at the "
                                     "wrong monitor (see --list).")
                     small = downscale(frame, self.cfg.work_width)
+
+                any_changed = False
                 if small is not None:
                     h, w = small.shape[:2]
                     box = content_box(small) if self.cfg.remove_black_bars else (0, 0, w - 1, h - 1)
@@ -199,12 +203,16 @@ class Engine:
                         img = smooth(previous[i], renderer.render(small, box), self.cfg.smoothing, self.cfg.cut_threshold)
                         previous[i] = img
                         rendered.append(img)
+                        if shown[i] is None or np.max(np.abs(img - shown[i])) >= 0.5:
+                            any_changed = True  
                 t2 = time.perf_counter()
 
-                if small is not None:
-                    for win, img in zip(windows, rendered):
+                if any_changed:
+                    for i, (win, img) in enumerate(zip(windows, rendered)):
                         win.show(to_display(img, win.rect.w, win.rect.h))
-                key = pump_events()
+                        shown[i] = img                       # remember what is on screen now
+                key = pump_events()                          # every frame, no matter what (the mailbox!)
+
                 t3 = time.perf_counter()
 
                 if stats:
