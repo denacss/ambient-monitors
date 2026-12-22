@@ -5,10 +5,6 @@
 
 Turns your side monitors into ambient light for whatever is playing on the main one, like Philips Ambilight, but using the screens you already have instead of LED strips.
 
-![Preview: main monitor in the middle, ambient light on left, right and top monitors](docs/preview.jpg)
-
-*Generated with `python -m ambient.preview`. The letterbox bars are detected, so the top monitor gets picture colours instead of black.*
-
 ## How it works
 
 ```
@@ -26,6 +22,10 @@ Turns your side monitors into ambient light for whatever is playing on the main 
 4. **Stretched edge strip:** a right-hand monitor shows the outer 20% of the main screen, un-flipped and stretched across the whole monitor, so motion goes the same direction on both screens. A strong blur turns it into soft light rather than a visible picture. Two alternative modes are available: `extend` (Ambilight-style edge colour, no detail) and `mirror` (the strip flipped, which reverses motion).
 5. **Blur, colour and falloff** at low resolution, then adaptive temporal smoothing: calm fades for small changes, fast reactions to scene cuts.
 6. **Upscale** with bilinear filtering and show it in a borderless fullscreen window.
+
+![Preview: stretch sampling carries the yellow circle onto the right and top monitors](docs/preview.jpg)
+*Simulated with `python -m ambient.preview`: the outer 20% of the main screen is stretched across each side monitor, so the yellow circle near the right edge lights up the right and top monitors.*
+
 
 ## Setup (Windows)
 
@@ -45,7 +45,7 @@ python -m ambient --stats    # run, printing fps, per-stage timings and CPU use
 python -m ambient            # run quietly
 ```
 
-Press **Esc** or **q** with an ambient window focused, or **Ctrl+C** in the terminal, to stop.
+Quit from the **tray icon** (right-click → Quit), or press **Esc** or **q** with an ambient window focused.
 
 To change settings, copy `config.example.json` to `config.json` and edit it (it's picked up automatically). 
 Changes to `config.json` are applied within a second while the app runs. `main_monitor`, `disabled_monitors`, `capture_backend` and `capture_output` need a restart.
@@ -87,17 +87,31 @@ Measured with `python -m ambient --stats` (averages over 30+ seconds per run).
 | Movie (mss) | 26.6 | 26.6 | 23.8 ms | 5.8 ms | 8.1 ms | 37.7 ms | 7.9% |
 
 *Paused row measured 22 Dec 2026 with the idle optimisation; the other rows are from the Phase 1 version and will be re-measured.*
+
 CPU is the share of the whole CPU, as in Task Manager. On 16 threads, about 9% is roughly 1.5 threads' worth of work.
 
 **What the numbers show:**
 
 - **Display is the largest cost** (about half of each frame): upscaling the tiny ambient images to full resolution and drawing ~4 million pixels per frame through OpenCV.
 - **Process is mostly the downscale** of the full 2560×1440 frame. Everything after it works on ~160×90 images and is cheap.
-- **When paused, capture and downscale nearly vanish** thanks to dxcam's change detection, but display still redraws the same image 30 times a second, so CPU only drops to ~7%.
+- **When paused, capture and downscale nearly vanish** thanks to dxcam's change detection. Display used to redraw the same image 30 times a second anyway; that is now skipped (see below).
 - **mss capture is ~7× slower** than dxcam (23.8 vs 3.2 ms), so frames no longer fit the 33 ms budget and the app drops below 30 fps. Its CPU use is *lower*, because most of its capture time is spent waiting for Windows rather than computing. mss also has no change detection, so a paused screen still costs a full capture every frame.
 
+### Idle optimisation: skip redraws when nothing visibly changes
+
+When the screen is still, the smoothed ambient image soon stops changing. The display only shows whole colour values (0–255), so if no pixel has moved by at least 0.5 since the last image actually drawn, a redraw would look identical and is skipped. Comparing against the last *drawn* image (not the previous frame) means slow fades still add up and get drawn.
+
+Paused movie, 30 fps, measured before and after in the same session:
+
+| | Display | CPU |
+|---|---|---|
+| Before | 4.1 ms | ~5.5% |
+| After | 1.6 ms | **~0.8%** (~85% less) |
+
+The remaining ~1.6 ms is mostly the window event pump (`cv2.waitKey(1)`), which must run every frame to keep the windows responsive.
+
 **Next steps:**
-- Skip rendering and display once the screen is still and smoothing has settled (target: near 0% CPU when paused).
+- Also skip rendering (≈1.2 ms) while paused, not just display.
 - Move capture, scaling and display to the GPU (phase 3), aiming for well under 1% CPU.
 
 Processing alone (downscale, crop detection and two side monitors, excluding capture and display) takes about 6.5 ms per frame on a single CPU core in a test environment.
@@ -112,7 +126,7 @@ Processing alone (downscale, crop detection and two side monitors, excluding cap
 ## Roadmap
 
 - [x] **Phase 1:** working Python prototype
-- [ ] **Phase 2:** layout editor with physical gaps, settings UI, tray icon, auto start/stop when video plays
+- [ ] **Phase 2:** tray icon ✓, engine on a worker thread ✓, idle optimisation ✓, settings window, Qt windows (fix focus stealing), single .exe
 - [ ] **Phase 3:** GPU pipeline (Direct3D 11 / wgpu) that never copies frames to the CPU
 
 ## Tests
@@ -121,6 +135,15 @@ Processing alone (downscale, crop detection and two side monitors, excluding cap
 python -m pytest
 ```
 
-## About this project
+## What I built
 
-Built by Denacson Sutharsan with AI assistance (Claude) for design discussion, code generation and review. Each phase was reviewed, tested on real hardware and committed by me. See `docs/` for design notes.
+The first commit (the Phase 1 prototype: capture, downscaling, layout mapping and display) was generated with Claude. Everything after that I built myself, with Claude as a tutor and code reviewer:
+
+- **Adaptive temporal smoothing:** blends each frame with the previous one for calm fades, but keeps less of the old frame the bigger the change, so scene cuts are followed almost instantly. How fast it reacts is set by `cut_threshold`.
+- **Sampling modes:** switched from mirroring to edge extension after noticing motion ran backwards, then added the stretched edge strip so motion goes the right way and detail near the edge shows up.
+- **Live config reload:** the app checks `config.json` once a second and applies new settings while running, without a restart.
+- **Engine on a worker thread + tray icon:** moved the main loop into an `Engine` class running on its own thread, so Qt's event loop can own the main thread for the system tray icon.
+- **Idle optimisation:** skips redraws once no pixel would visibly change, cutting CPU on a paused video from ~5.5% to ~0.8% (designed and measured by me; final code written with help).
+- **Testing and tooling:** unit tests for smoothing, processing and layout, GitHub Actions CI on Windows for every push, and before/after benchmarks with `--stats`.
+
+Built by Denacson Sutharsan. See `docs/` for design notes.
