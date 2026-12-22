@@ -233,9 +233,49 @@ class Engine:
         self.running = False
 
 def run(config_path: Path | None, cfg: Config, show_stats: bool) -> None:
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
+
+    app = QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)
+
     engine = Engine(config_path, cfg, show_stats)
     worker = threading.Thread(target=engine.run)
     worker.start()
+
+    icon = app.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)  # a built-in icon for now
+    tray = QSystemTrayIcon(icon)           
+    tray.setToolTip("Ambient Monitor")         
+
+    menu = QMenu()               
+    quit_action = menu.addAction("Quit")
+
+    def quit_app():
+        engine.stop()
+        worker.join()
+        app.quit()
+
+    quit_action.triggered.connect(quit_app)
+
+
+    # Check if the worker thread is still alive every 200 ms. If it has stopped, quit the application.
+    def check_worker():
+        if not worker.is_alive():
+            print("Worker thread has stopped. Exiting application.")
+            app.quit()
+    # Set up a QTimer to periodically check the worker thread's status
+    timer = QTimer()
+    timer.timeout.connect(check_worker)
+    timer.start(200)
+
+    tray.setContextMenu(menu)
+    tray.show()
+
+
+    print("Ambient Monitor is running in the system tray. Right-click the tray icon to quit.")
+    app.exec()
+    print("Ambient Monitor has exited.")
+
     try:
         while worker.is_alive():
             worker.join(timeout=0.1)
