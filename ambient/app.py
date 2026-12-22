@@ -276,13 +276,6 @@ def run(config_path: Path | None, cfg: Config, show_stats: bool) -> None:
     app.exec()
     print("Ambient Monitor has exited.")
 
-    try:
-        while worker.is_alive():
-            worker.join(timeout=0.1)
-    except KeyboardInterrupt:
-        print("main: asking engine to stop")
-        engine.stop()
-        worker.join()  # wait until the engine has really finished
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="ambient", description="Ambient light on your side monitors.")
