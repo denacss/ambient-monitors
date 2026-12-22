@@ -1,7 +1,7 @@
 # ambient-monitors
 ![tests](https://github.com/denacss/ambient-monitors/actions/workflows/tests.yml/badge.svg)
 
-![Demo:](docs/ambient-demo.gif)
+![Demo: side monitors glowing with the main screen's colours](docs/ambient-demo.gif)
 
 Turns your side monitors into ambient light for whatever is playing on the main one, like Philips Ambilight, but using the screens you already have instead of LED strips.
 
@@ -83,9 +83,10 @@ Measured with `python -m ambient --stats` (averages over 30+ seconds per run).
 |---|---|---|---|---|---|---|---|
 | Movie (dxcam) | 30.0 | 27.6 | 3.2 ms | 4.9 ms | 8.8 ms | 16.9 ms | 9.2% |
 | Game (dxcam) | 30.0 | 29.9 | 3.3 ms | 5.0 ms | 8.5 ms | 16.8 ms | 9.5% |
-| Movie paused (dxcam) | 30.0 | 0 | 0.3 ms | 1.7 ms | 7.7 ms | 9.6 ms | 6.7% |
+| Movie paused (dxcam) | 30.0 | 0 | 0.1 ms | 1.2 ms | 1.6 ms | 2.9 ms | 0.8% |
 | Movie (mss) | 26.6 | 26.6 | 23.8 ms | 5.8 ms | 8.1 ms | 37.7 ms | 7.9% |
 
+*Paused row measured 22 Dec 2026 with the idle optimisation; the other rows are from the Phase 1 version and will be re-measured.*
 CPU is the share of the whole CPU, as in Task Manager. On 16 threads, about 9% is roughly 1.5 threads' worth of work.
 
 **What the numbers show:**
